@@ -1,0 +1,252 @@
+C51 COMPILER V8.02   CURRENT                                                               08/06/2011 15:21:29 PAGE 1   
+
+
+C51 COMPILER V8.02, COMPILATION OF MODULE CURRENT
+OBJECT MODULE PLACED IN current.OBJ
+COMPILER INVOKED BY: C:\Keil\C51\BIN\C51.EXE current.c BROWSE DEBUG OBJECTEXTEND
+
+line level    source
+
+   1          #include"reg51.h"
+   2          #include"intrins.h"
+   3          #define uchar unsigned char
+   4          #define uint unsigned int
+   5          #define delay4us() {_nop_();_nop_();_nop_();_nop_();}
+   6          /*
+   7          sbit cs=P1^0;
+   8          sbit clk=P1^1;
+   9          sbit dio=P1^2;
+  10          */
+  11          //定义0832引脚
+  12          sbit cs=P2^5;
+  13          sbit clk=P2^6;
+  14          sbit dio=P2^7;
+  15          //定义1602引脚 
+  16          sbit rs=P2^0;
+  17          sbit rw=P2^1;
+  18          sbit e=P2^2;
+  19          
+  20          uchar display_buffer1[]="00V";
+  21          uchar display_buffer2[]="0.00A";
+  22          
+  23          uchar code line1[]="Vol:";
+  24          uchar code line2[]="Cur:";
+  25          
+  26          uchar key,ya=0,ya1=0,i1,j1,m,com,com1,com2;
+  27          bit flag,flag1,flag2;
+  28          void delayms(uint ms)
+  29          {
+  30   1              uchar t;
+  31   1              while(ms--) for(t=0;t<120;t++);
+  32   1      }
+  33          
+  34          bit lcd_busy_check()
+  35          {
+  36   1              bit result;
+  37   1              rs=0;rw=1;e=1;delay4us();result=(bit)(P0&0x80);e=0;
+  38   1              return result;
+  39   1              
+  40   1      }
+  41          
+  42          void lcd_write_command(uchar cmd)
+  43          {
+  44   1              while(lcd_busy_check());
+  45   1              rs=0;rw=0;e=0; _nop_();_nop_();P0=cmd;delay4us();
+  46   1              e=1;delay4us();e=0;
+  47   1      
+  48   1      }
+  49          
+  50          void set_disp_pos(uchar pos)
+  51          {
+  52   1              lcd_write_command(pos|0x80);
+  53   1      
+  54   1      }
+  55          
+C51 COMPILER V8.02   CURRENT                                                               08/06/2011 15:21:29 PAGE 2   
+
+  56          
+  57          void lcd_write_data(uchar dat)
+  58          {
+  59   1              while(lcd_busy_check());
+  60   1              rs=1;rw=0;e=0;
+  61   1              P0=dat;delay4us();e=0;
+  62   1              e=1;delay4us();e=0;
+  63   1      }
+  64          
+  65          void lcd_initialise()
+  66          {
+  67   1              lcd_write_command(0x38);delayms(1);
+  68   1              lcd_write_command(0x0c);delayms(1);
+  69   1              lcd_write_command(0x06);delayms(1);
+  70   1              lcd_write_command(0x01);delayms(1);
+  71   1      
+  72   1      }
+  73          
+  74          uchar get_ad_result()
+  75          {
+  76   1              uchar i,dat1=0,dat2=0;
+  77   1              cs=0;clk=0;dio=1;_nop_();_nop_();
+  78   1              clk=1;_nop_();_nop_();
+  79   1              clk=0;dio=1;_nop_();_nop_();
+  80   1              clk=1;dio=0;_nop_();_nop_();
+  81   1              clk=0;dio=0;_nop_();_nop_();
+  82   1              clk=1;dio=1;_nop_();_nop_();
+  83   1              clk=0;dio=1;_nop_();_nop_();
+  84   1              for(i=0;i<8;i++)
+  85   1              {
+  86   2                      clk=1; _nop_();_nop_();
+  87   2                      clk=0; _nop_();_nop_();
+  88   2                      dat1=dat1<<1|dio;
+  89   2              }
+  90   1              for(i=0;i<8;i++)
+  91   1              {
+  92   2                      dat2=dat2|((uchar)(dio)<<i);
+  93   2                      clk=1;_nop_();_nop_();
+  94   2                      clk=0;_nop_();_nop_();
+  95   2              }
+  96   1              cs=1;
+  97   1              return(dat1==dat2)?dat1:0;
+  98   1      
+  99   1      }
+ 100          
+ 101          //
+ 102          void key_scan()
+ 103          {
+ 104   1      //      uchar com,com1,com2,flag,flag2;
+ 105   1              com1=0x00;
+ 106   1              com2=0x00;
+ 107   1              delayms(40);//delay();
+ 108   1              P1=0xf0;
+ 109   1              if(P1!=0xf0)
+ 110   1              {
+ 111   2                      com1=P1;
+ 112   2                      P1=0x0f;
+ 113   2                      com2=P1;  
+ 114   2              }
+ 115   1              P1=0xf0;
+ 116   1              while(P1!=0xf0);
+ 117   1              com=com1|com2;
+C51 COMPILER V8.02   CURRENT                                                               08/06/2011 15:21:29 PAGE 3   
+
+ 118   1              if(com==0xee)m=0;
+ 119   1              if(com==0xed)m=1;
+ 120   1              if(com==0xeb)m=2;
+ 121   1              if(com==0xe7)m=3;
+ 122   1              if(com==0xde)m=4;
+ 123   1              if(com==0xdd)m=5;
+ 124   1              if(com==0xdb)m=6;
+ 125   1              if(com==0xd7)m=7;
+ 126   1              if(com==0xbe)m=8;
+ 127   1              if(com==0xbd)m=9;
+ 128   1              if(com==0xbb)flag=1;        //确定
+ 129   1              if(com==0xb7)flag2=1;           //取消  
+ 130   1              j1=j1+1;
+ 131   1              if(j1==1) i1=m;
+ 132   1              if(j1==2 && flag==0) i1=i1*10+m;
+ 133   1              if(flag==1)
+ 134   1              {
+ 135   2                      j1=0;
+ 136   2                      key=i1;
+ 137   2                      i1=0;
+ 138   2                      m=0;
+ 139   2                      flag=0;
+ 140   2                      flag1=1;
+ 141   2              }
+ 142   1              if(flag2==1)
+ 143   1              {
+ 144   2                      key=0;i1=0;flag2=0;j1=0;//      flag1=0;
+ 145   2              }        
+ 146   1              if(j1>=3) {i1=0;flag=0;j1=0;}
+ 147   1      }
+ 148          
+ 149          void main()
+ 150          {
+ 151   1              uchar k,d1,d2,d3;
+ 152   1              uint d;
+ 153   1              P3=0x00;
+ 154   1              P2=0x00;
+ 155   1              P0=0x00;
+ 156   1              lcd_initialise();
+ 157   1              delayms(10);
+ 158   1              while(1)
+ 159   1              {
+ 160   2                      P1=0xf0;
+ 161   2                      if(P1!=0xf0)
+ 162   2                      {
+ 163   3                              key_scan();
+ 164   3                              if(key>=0 && key<=30 && flag1==1)   //等确定后再更新数据
+ 165   3                              {
+ 166   4                                      flag1=0;
+ 167   4                                      ya=key;
+ 168   4                                      ya1=key*8;
+ 169   4                                      if(ya >= 30 || ya1 >= 240)
+ 170   4                                      {
+ 171   5                                              ya=30;ya1=240;
+ 172   5                                      }
+ 173   4                                      P3=ya1;
+ 174   4                                      display_buffer1[0]=ya/10+'0';
+ 175   4                                      display_buffer1[1]=ya%10+'0';
+ 176   4                              
+ 177   4                              }
+ 178   3                      }
+ 179   2                      set_disp_pos(0x00);        //显示电压第一行
+C51 COMPILER V8.02   CURRENT                                                               08/06/2011 15:21:29 PAGE 4   
+
+ 180   2      
+ 181   2                      k=0;                               //显示Vol:
+ 182   2                      while(line1[k]!='\0')
+ 183   2                      lcd_write_data(line1[k++]);
+ 184   2                      
+ 185   2                      k=0;                                    //显示电压值
+ 186   2                      while(display_buffer1[k]!='\0')
+ 187   2                      lcd_write_data(display_buffer1[k++]);
+ 188   2                                 
+ 189   2                      d=get_ad_result()*500.0/510;
+ 190   2                      d1=d/100;
+ 191   2                      d2=d/10%10;
+ 192   2                      d3=d%10;
+ 193   2                      if(d3<=6 &&d2==0)
+ 194   2                      {
+ 195   3                              d3=d3-3;
+ 196   3                      }
+ 197   2      
+ 198   2                      else if(d3<=10 && d2==0)
+ 199   2                      {
+ 200   3                              d3=d3-2;
+ 201   3                      }
+ 202   2                      else if(d2>0)
+ 203   2                      {
+ 204   3                         d=d-1;
+ 205   3                         d2=d/10%10;
+ 206   3                         d3=d%10;
+ 207   3                      }        
+ 208   2                      display_buffer2[0]=d1+'0';
+ 209   2                      display_buffer2[2]=d2+'0';
+ 210   2                      display_buffer2[3]=d3+'0';
+ 211   2      
+ 212   2                                      
+ 213   2                      set_disp_pos(0x40);        //显示电流第二行
+ 214   2      
+ 215   2                      k=0;                               //显示Cur:
+ 216   2                      while(line2[k]!='\0')
+ 217   2                      lcd_write_data(line2[k++]);
+ 218   2      
+ 219   2                      k=0;                               //显示电流值
+ 220   2                      while(display_buffer2[k]!='\0')
+ 221   2                      lcd_write_data(display_buffer2[k++]);/**/       
+ 222   2              }
+ 223   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    836    ----
+   CONSTANT SIZE    =     10    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =     19       3
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      3       1
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
